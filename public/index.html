@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16233f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Trading Performance Journal</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: month bar, then Entry (day-by-day ledger) or Report (trade table + stats rail) */
+:root{--bg:#f3f5f9;--card:#fff;--ink:#16233f;--mute:#6b7689;--line:#e6e9ef;--win:#2f8a47;--winbg:#dcf0e0;--loss:#c4414a;--lossbg:#f7dfe1;--accent:#2b4c8c;--field:#fff;--font:'Inter',system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1420;--card:#182030;--ink:#e8edf7;--mute:#93a0b8;--line:#293247;--win:#62c47c;--winbg:#1d3a28;--loss:#ee767e;--lossbg:#432329;--accent:#8aaaf0;--field:#111827;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1420;--card:#182030;--ink:#e8edf7;--mute:#93a0b8;--line:#293247;--win:#62c47c;--winbg:#1d3a28;--loss:#ee767e;--lossbg:#432329;--accent:#8aaaf0;--field:#111827;color-scheme:dark}
+*{box-sizing:border-box}
+:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+[hidden]{display:none!important}
+body{margin:0;font-size:14px;background:var(--bg);color:var(--ink);font-family:var(--font);font-variant-numeric:tabular-nums;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{font-size:26px;margin:0;letter-spacing:-.02em;text-wrap:balance}
+.sub,.note{color:var(--mute);margin:3px 0 0;font-size:13px}
+.wrap .wrap{margin:0;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.between{justify-content:space-between}
+button,select,input{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:36px}
+button{cursor:pointer;font-weight:600}
+button:hover{border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+input::placeholder{color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.k{font-size:12px;color:var(--mute)}
+.v{font-size:24px;font-weight:800;letter-spacing:-.02em}
+.win{color:var(--win)}.loss{color:var(--loss)}
+.day{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.day.off{background:transparent}
+.day .date{font-weight:700;width:92px}
+.day .date small{color:var(--mute);font-weight:500;margin-left:6px}
+.day .sum{margin-left:auto;font-weight:700;font-size:13px}
+.trade{display:grid;grid-template-columns:1.25fr .85fr 1fr 1fr 1fr .8fr .9fr .8fr 36px;gap:6px;border-top:1px solid var(--line);padding-top:8px;margin-top:8px;align-items:end}
+.trade label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--mute);min-width:0}
+.trade input,.trade select{width:100%;min-width:0;padding:6px 8px;font-size:14px}
+.trade select.tp{background:var(--winbg);color:var(--win);font-weight:700}
+.trade select.sl{background:var(--lossbg);color:var(--loss);font-weight:700}
+.trade button{padding:0;color:var(--mute)}
+.hint{grid-column:1/-1;font-size:12px;color:var(--mute)}
+.hint b{color:var(--loss);font-weight:600}
+@media (max-width:860px){.trade{grid-template-columns:repeat(3,minmax(0,1fr))}.day .sum{width:100%;margin:0}}
+.report{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:900px){.report{grid-template-columns:minmax(0,1fr)}}
+.rail{display:flex;flex-direction:column;gap:12px;min-width:0}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{color:var(--mute);font-weight:500;font-size:12px;text-align:left;padding:6px}
+td{padding:9px 6px;white-space:nowrap}
+tr.first td{border-top:1px solid var(--line)}
+.num{text-align:right}
+.pill{display:inline-block;min-width:40px;text-align:center;border-radius:6px;padding:2px 8px;font-weight:700;font-size:12px}
+.pill.tp{background:var(--winbg);color:var(--win)}.pill.sl{background:var(--lossbg);color:var(--loss)}
+tfoot td{background:var(--winbg);font-weight:700}
+.three{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:6px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:8px 6px;border-bottom:1px solid var(--line);font-size:14px}
+.kv:last-child{border:0}
+.ring{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ring span{width:76px;height:76px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:700;color:var(--win)}
+svg{display:block;width:100%;height:auto}
+.settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.settings label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}
+.banner{border:1px dashed var(--accent);border-radius:10px;padding:8px 12px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="row between">
+    <div><h1 id="title">Trading Performance Report</h1><p class="sub" id="period"></p></div>
+    <div class="row" role="tablist">
+      <button id="tabEntry" class="on">Entry</button><button id="tabReport">Report</button><button id="tabSettings">Settings</button>
+    </div>
+  </header>
+  <div class="row between">
+    <div class="row"><button id="prev" aria-label="Previous month">‹</button><input type="month" id="month" aria-label="Month"><button id="next" aria-label="Next month">›</button></div>
+    <span class="note" id="status" aria-live="polite">Loading your journal…</span>
+  </div>
+  <div class="banner" id="banner" hidden>This month holds example trades. Use “Clear month” before entering your own.</div>
+
+  <section id="viewEntry" class="wrap">
+    <div class="card strip" id="strip"></div>
+    <div class="row">
+      <button id="weekends">Mark empty weekends as closed</button>
+      <button id="example">Load example month</button>
+      <button id="clear">Clear month</button>
+    </div>
+    <div id="days" class="wrap" style="gap:8px"></div>
+  </section>
+
+  <section id="viewReport" class="wrap" hidden>
+    <div class="row between">
+      <div class="row" id="filters"></div>
+      <div class="row"><button id="png">Download image</button><button id="csv">Download CSV</button></div>
+    </div>
+    <div class="report" id="report"></div>
+  </section>
+
+  <section id="viewSettings" class="wrap" hidden>
+    <div class="card"><div class="settings" id="settings"></div>
+      <p class="note">Pip size is the price move that counts as 1 pip. Default SL is the risk used for 1R when a trade has no SL price. Changing either recalculates all trades that were not typed by hand.</p>
+    </div>
+    <div class="card"><div class="row"><button id="backup">Download backup</button><label class="row">Restore backup <input type="file" id="restore" accept=".json"></label></div>
+      <p class="note">A backup holds every month and your settings. Restoring replaces the months found in the file.</p></div>
+  </section>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const INST=['XAUUSD','BTCUSDT'];
+const DEFAULTS={title:'Trading Performance Report',XAUUSD:{pip:0.1,sl:50},BTCUSDT:{pip:1,sl:500}};
+let S=structuredClone(DEFAULTS), M={days:{}}, filter='ALL';
+let ym=(d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))(new Date());
+let db=null, base=null, ready=false, loadSeq=0;
+const cache={}, dirty=new Set(); let timer=null, chain=Promise.resolve();
+
+/* ---------- storage ---------- */
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem('tj:'+k))}catch{return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem('tj:'+k,JSON.stringify(v));return true}catch{return false}};
+async function readDoc(k){
+  if(!db) return lsGet(k);
+  const s=await db.collection(base).doc(k).get();
+  return s.exists?JSON.parse(JSON.stringify(s.data())):null;
+}
+const savedMsg=()=>db?'All changes saved to your account':'Saved in this browser only';
+function save(k){
+  if(k==='settings') cache[k]=S; else cache[k]=M;
+  dirty.add(k); $('status').textContent='Saving…';
+  clearTimeout(timer); timer=setTimeout(flush,600);
+}
+function flush(){
+  clearTimeout(timer);
+  const keys=[...dirty]; dirty.clear();
+  chain=chain.then(async()=>{
+    for(const k of keys){
+      const v=JSON.parse(JSON.stringify(cache[k]));
+      try{
+        if(db) await db.collection(base).doc(k).set(v);
+        else if(!lsSet(k,v)) throw new Error('storage blocked');
+        $('status').textContent=savedMsg();
+      }catch(e){dirty.add(k);$('status').textContent='Not saved yet. Keep this page open and edit again to retry, or download a backup.'}
+    }
+  });
+  return chain;
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&dirty.size)flush()});
+
+async function loadMonth(){
+  const seq=++loadSeq, k='m-'+ym; ready=false; M={days:{}}; renderAll();
+  $('status').textContent='Loading…';
+  try{
+    const v=cache[k]||await readDoc(k);
+    if(seq!==loadSeq) return;
+    M=cache[k]=v||{days:{}}; M.days=M.days||{}; ready=true;
+    $('status').textContent=savedMsg(); renderAll();
+  }catch(e){ if(seq===loadSeq) $('status').textContent='Could not load this month. Switch month and back to try again.'; }
+}
+
+/* ---------- maths ---------- */
+const num=v=>{const s=String(v??'').replace(/,/g,'').replace('−','-').trim();if(!s)return null;const n=Number(s);return Number.isFinite(n)?n:null};
+const round=(n,d=2)=>Math.round((n+Number.EPSILON)*10**d)/10**d;
+const sg=(n,d=2)=>n==null?'—':(n>0?'+':n<0?'−':'')+Math.abs(round(n,d)).toLocaleString('en-US',{maximumFractionDigits:d});
+const cls=n=>n>0?'win':n<0?'loss':'';
+function calc(t){
+  const c=S[t.inst], e=num(t.entry), sl=num(t.sl), tp=num(t.tp), dir=t.dir==='BUY'?1:t.dir==='SELL'?-1:0;
+  const risk=e!=null&&sl!=null&&e!==sl?Math.abs(e-sl)/c.pip:c.sl;
+  let auto=null;
+  if(t.res==='TP'&&dir&&e!=null&&tp!=null) auto=dir*(tp-e)/c.pip;
+  if(t.res==='SL') auto=dir&&e!=null&&sl!=null?dir*(sl-e)/c.pip:-c.sl;
+  if(auto!=null) auto=round(auto,1);
+  let pips=num(t.pips);
+  if(pips!=null&&t.res==='SL'&&pips>0&&!String(t.pips).trim().startsWith('+')) pips=-pips;
+  if(pips==null) pips=auto;
+  const autoR=pips!=null&&risk>0?pips/risk:null;
+  const manualR=num(String(t.r??'').replace(/r$/i,''));
+  const r=manualR!=null?manualR:autoR;
+  const rr=e!=null&&sl!=null&&tp!=null&&e!==sl?Math.abs(tp-e)/Math.abs(e-sl):null;
+  const warn=[];
+  if(dir&&e!=null&&sl!=null&&dir*(sl-e)>0) warn.push('SL is on the profit side of entry');
+  if(dir&&e!=null&&tp!=null&&dir*(tp-e)<0) warn.push('TP is on the losing side of entry');
+  return {pips,r,auto,autoR,risk,rr,warn};
+}
+const dim=()=>{const[y,m]=ym.split('-').map(Number);return new Date(y,m,0).getDate()};
+const weekday=d=>{const[y,m]=ym.split('-').map(Number);return new Date(y,m-1,d).getDay()};
+const active=d=>d&&INST.includes(d.type);
+function rows(f='ALL'){
+  const out=[];
+  for(let d=1;d<=dim();d++){const day=M.days[d];if(!active(day))continue;
+    (day.trades||[]).forEach(t=>{const c=calc(t);if(c.r!=null&&(f==='ALL'||t.inst===f))out.push({d,t,...c})})}
+  return out;
+}
+function stats(list){
+  const w=list.filter(x=>x.r>0), l=list.filter(x=>x.r<0), sum=a=>a.reduce((s,x)=>s+x.r,0);
+  const gp=sum(w), gl=sum(l), n=list.length;
+  return {n,w:w.length,l:l.length,be:n-w.length-l.length,rate:n?w.length/n*100:0,gp,gl,net:gp+gl,
+    pips:list.reduce((s,x)=>s+(x.pips||0),0),avg:n?(gp+gl)/n:null,aw:w.length?gp/w.length:null,al:l.length?gl/l.length:null,pf:gl?gp/-gl:null};
+}
+
+/* ---------- entry view ---------- */
+const opt=(list,v)=>list.map(([a,b])=>`<option value="${a}"${a===v?' selected':''}>${b}</option>`).join('');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const field=(label,k,v,ph='')=>`<label>${label}<input data-k="${k}" inputmode="${k==='pips'||k==='r'?'text':'decimal'}" value="${esc(v)}" placeholder="${esc(ph)}"></label>`;
+function tradeHTML(d,t,i){
+  return `<div class="trade" data-i="${i}">
+  <label>Instrument<select data-k="inst">${opt(INST.map(x=>[x,x]),t.inst)}</select></label>
+  <label>Direction<select data-k="dir">${opt([['','Select'],['BUY','BUY'],['SELL','SELL']],t.dir)}</select></label>
+  ${field('Entry price','entry',t.entry)}${field('SL price','sl',t.sl)}${field('TP price','tp',t.tp)}
+  <label>Result<select data-k="res" class="${t.res==='TP'?'tp':t.res==='SL'?'sl':''}">${opt([['','Open'],['TP','TP'],['SL','SL']],t.res)}</select></label>
+  ${field('Pips','pips',t.pips,'auto')}${field('R','r',t.r,'auto')}
+  <button data-act="del" aria-label="Delete trade" title="Delete trade">✕</button>
+  <div class="hint"></div></div>`;
+}
+function dayHTML(d){
+  const day=M.days[d]||{type:'',trades:[]}, on=active(day), hidden=!on&&day.trades?.length;
+  return `<div class="day${on?'':' off'}" data-d="${d}"><div class="row">
+   <span class="date">${String(d).padStart(2,'0')}.${ym.slice(5)}<small>${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][weekday(d)]}</small></span>
+   <select data-act="type" aria-label="Day ${d}">${opt([['','Select'],['XAUUSD','XAUUSD'],['BTCUSDT','BTCUSDT'],['NONE','No trade'],['CLOSED','Market closed']],day.type)}</select>
+   ${on?'<button data-act="add">+ Add trade</button>':''}
+   ${hidden?`<span class="note">${day.trades.length} saved trade(s) hidden and not counted</span>`:''}
+   <span class="sum"></span></div>${on?(day.trades||[]).map((t,i)=>tradeHTML(d,t,i)).join(''):''}</div>`;
+}
+function refreshDay(el){
+  const d=el.dataset.d, day=M.days[d]; let total=0, n=0;
+  el.querySelectorAll('.trade').forEach(row=>{
+    const t=day.trades[row.dataset.i], c=calc(t);
+    row.querySelector('[data-k=pips]').placeholder=c.auto!=null?sg(c.auto,1):'auto';
+    row.querySelector('[data-k=r]').placeholder=c.autoR!=null?sg(c.autoR)+'R':'auto';
+    row.querySelector('[data-k=res]').className=t.res==='TP'?'tp':t.res==='SL'?'sl':'';
+    const bits=[`Risk ${round(c.risk,1)} pips = 1R`];
+    if(c.rr!=null) bits.push(`Planned risk:reward 1:${round(c.rr)}`);
+    if(c.r==null) bits.push('Not counted yet. Pick a result and add prices, or type pips.');
+    else bits.push(`Result ${sg(c.pips,1)} pips, ${sg(c.r)}R`);
+    row.querySelector('.hint').innerHTML=bits.join(' · ')+(c.warn.length?` · <b>${c.warn.join('. ')}</b>`:'');
+    if(c.r!=null){total+=c.r;n++}
+  });
+  const s=el.querySelector('.sum'); s.textContent=n?`${n} trade${n>1?'s':''} · ${sg(total)}R`:''; s.className='sum '+cls(total);
+}
+function renderDays(){
+  $('days').innerHTML=ready?Array.from({length:dim()},(_,i)=>dayHTML(i+1)).join(''):'<p class="note">Your days will appear here.</p>';
+  $('days').querySelectorAll('.day').forEach(refreshDay);
+}
+function renderStrip(){
+  const s=stats(rows()), types=Object.values(M.days).map(d=>d.type);
+  const item=(k,v,c='')=>`<div><div class="k">${k}</div><div class="v ${c}">${v}</div></div>`;
+  $('strip').innerHTML=item('Trades',s.n)+item('Win rate',round(s.rate)+'%')+item('Net R',sg(s.net)+'R',cls(s.net))+item('Net pips',sg(s.pips,1),cls(s.pips))+
+    item('No-trade days',types.filter(t=>t==='NONE').length)+item('Market closed',types.filter(t=>t==='CLOSED').length);
+}
+
+/* ---------- report view ---------- */
+function daily(list){const m=new Map();list.forEach(x=>m.set(x.d,(m.get(x.d)||0)+x.r));return [...m]}
+function chart(list){
+  const data=daily(list); if(!data.length) return '';
+  const W=Math.max(340,data.length*28), max=Math.max(0,...data.map(x=>x[1])), min=Math.min(0,...data.map(x=>x[1]));
+  const H=130, k=H/((max-min)||1), zero=18+max*k, step=W/data.length, bw=Math.min(24,step*.7);
+  return `<svg viewBox="0 0 ${W} ${H+52}" role="img" aria-label="Net R by trading day"><line x1="0" x2="${W}" y1="${zero}" y2="${zero}" stroke="var(--line)"/>`+
+  data.map(([d,v],i)=>{const x=step*i+step/2,h=Math.abs(v)*k,y=v>=0?zero-h:zero;
+    return `<rect x="${x-bw/2}" y="${y}" width="${bw}" height="${h}" rx="2" fill="var(--${v>=0?'win':'loss'})"/><text x="${x}" y="${v>=0?y-5:y+h+12}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink)">${sg(v,1)}</text><text x="${x}" y="${H+48}" text-anchor="middle" font-size="10" fill="var(--mute)">${String(d).padStart(2,'0')}</text>`}).join('')+'</svg>';
+}
+function summaryRows(s){return [['Gross Profit',sg(s.gp)+' R','win'],['Gross Loss',sg(s.gl)+' R','loss'],['Net Profit',sg(s.net)+' R',cls(s.net)],['Average R per Trade',s.avg==null?'—':sg(s.avg)+' R',''],['Average Winning Trade',s.aw==null?'—':sg(s.aw)+' R',''],['Average Losing Trade',s.al==null?'—':sg(s.al)+' R',''],['Profit Factor',s.pf==null?'—':round(s.pf),'']]}
+function renderReport(){
+  $('filters').innerHTML=[['ALL','All'],...INST.map(x=>[x,x])].map(([v,l])=>`<button data-f="${v}" class="${filter===v?'on':''}">${l}</button>`).join('');
+  const list=rows(filter), s=stats(list);
+  if(!list.length){$('report').innerHTML='<div class="card" style="grid-column:1/-1"><b>No completed trades for this month yet.</b><p class="note">On the Entry tab, choose XAUUSD or BTCUSDT for a day and add a trade. The report fills in as you type.</p></div>';return}
+  let last=0;
+  const body=list.map(x=>{const first=x.d!==last;last=x.d;return `<tr class="${first?'first':''}"><td><b>${first?String(x.d).padStart(2,'0')+'.'+ym.slice(5):''}</b></td><td>${x.t.inst}</td><td><b>${esc(x.t.entry)||'—'}</b></td><td>${x.t.dir||'—'}</td><td>${x.t.res?`<span class="pill ${x.t.res.toLowerCase()}">${x.t.res}</span>`:'—'}</td><td class="num ${cls(x.pips)}">${sg(x.pips,1)}</td><td class="num">${sg(x.r)}R</td></tr>`}).join('');
+  const mixed=new Set(list.map(x=>x.t.inst)).size>1;
+  const by=INST.map(i=>[i,stats(list.filter(x=>x.t.inst===i))]).filter(x=>x[1].n);
+  $('report').innerHTML=`<div class="card scroll"><table><thead><tr><th>Date</th><th>Instrument</th><th>Entry</th><th>Dir.</th><th>Result</th><th class="num">Pips</th><th class="num">R</th></tr></thead><tbody>${body}</tbody>
+  <tfoot><tr><td colspan="5">Total · ${s.n} trades</td><td class="num ${cls(s.pips)}">${sg(s.pips,1)}</td><td class="num ${cls(s.net)}">${sg(s.net)}R</td></tr></tfoot></table></div>
+  <div class="rail">
+   <div class="card three"><div><div class="k">Total Trades</div><div class="v">${s.n}</div></div><div><div class="k">Winning Trades</div><div class="v win">${s.w}</div></div><div><div class="k">Losing Trades</div><div class="v loss">${s.l}</div></div></div>
+   <div class="card row between"><div><div class="k">Win Rate</div><div class="v" style="font-size:34px">${s.rate.toFixed(2)}%</div>${s.be?`<div class="k">${s.be} breakeven</div>`:''}</div><div class="ring" style="background:conic-gradient(var(--win) ${s.rate}%,var(--line) 0)"><span>${Math.round(s.rate)}%</span></div></div>
+   <div class="card row between"><div><div class="k">Net Profit</div><div class="v ${cls(s.net)}">${sg(s.net)} R</div></div><div><div class="k">Net Pips${mixed?' (both instruments)':''}</div><div class="v ${cls(s.pips)}">${sg(s.pips,1)}</div></div></div>
+   <div class="card">${summaryRows(s).map(([a,b,c])=>`<div class="kv"><span>${a}</span><b class="${c}">${b}</b></div>`).join('')}</div>
+   ${by.length>1?`<div class="card">${by.map(([i,x])=>`<div class="kv"><span>${i} · ${x.n} trades</span><b class="${cls(x.net)}">${sg(x.pips,1)} pips · ${sg(x.net)}R</b></div>`).join('')}</div>`:''}
+   <div class="card"><div class="k" style="margin-bottom:8px">Net R by trading day</div><div class="scroll">${chart(list)}</div></div>
+  </div>`;
+}
+function renderHeader(){
+  const[y,m]=ym.split('-').map(Number);
+  $('title').textContent=S.title||DEFAULTS.title;
+  $('period').textContent=new Date(y,m-1,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'})+` · 01.${ym.slice(5)}.${y} – ${dim()}.${ym.slice(5)}.${y}`;
+  $('month').value=ym; $('banner').hidden=!M.example;
+}
+function renderSettings(){
+  const f=(label,path,v)=>`<label>${label}<input data-s="${path}" value="${esc(v)}"></label>`;
+  $('settings').innerHTML=f('Report title','title',S.title)+INST.map(i=>f(i+' pip size (price units)',i+'.pip',S[i].pip)+f(i+' default SL (pips = 1R)',i+'.sl',S[i].sl)).join('');
+}
+function renderAll(){renderHeader();renderStrip();renderDays();renderReport();
+  ['weekends','example','clear'].forEach(i=>$(i).disabled=!ready)}
+function changed(){save('m-'+ym);renderStrip();renderReport()}
+
+/* ---------- events ---------- */
+$('days').addEventListener('change',e=>{
+  const el=e.target.closest('.day'); if(!el) return; const d=el.dataset.d;
+  if(e.target.dataset.act==='type'){
+    const day=M.days[d]||{type:'',trades:[]}, v=e.target.value;
+    if(INST.includes(v)){
+      day.trades=day.trades||[];
+      if(day.type!==v) day.trades.forEach(t=>{if(!day.type||t.inst===day.type||!INST.includes(day.type))t.inst=v});
+      if(!day.trades.length) day.trades.push(blank(v));
+    }
+    day.type=v; M.days[d]=day; el.outerHTML=dayHTML(+d); refreshDay($('days').querySelector(`[data-d="${d}"]`)); changed();
+  }
+});
+const blank=inst=>({inst,dir:'',entry:'',sl:'',tp:'',res:'',pips:'',r:''});
+function onField(e){
+  const k=e.target.dataset.k; if(!k) return;
+  const el=e.target.closest('.day'), row=e.target.closest('.trade');
+  const t=M.days[el.dataset.d].trades[row.dataset.i];
+  if(t[k]===e.target.value) return;
+  t[k]=e.target.value; refreshDay(el); changed();
+}
+$('days').addEventListener('input',onField);
+$('days').addEventListener('change',onField);
+$('days').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  const el=b.closest('.day'), d=el.dataset.d, day=M.days[d];
+  if(b.dataset.act==='add') day.trades.push(blank(day.type));
+  else if(b.dataset.act==='del'){
+    if(b.textContent!=='Sure?'){b.textContent='Sure?';setTimeout(()=>b.textContent='✕',2500);return}
+    day.trades.splice(+b.closest('.trade').dataset.i,1);
+  } else return;
+  el.outerHTML=dayHTML(+d); refreshDay($('days').querySelector(`[data-d="${d}"]`)); changed();
+});
+$('weekends').onclick=()=>{
+  for(let d=1;d<=dim();d++){const w=weekday(d);if((w===0||w===6)&&!M.days[d]?.type)M.days[d]={type:'CLOSED',trades:M.days[d]?.trades||[]}}
+  renderDays();changed();
+};
+const EXAMPLE='1,3900,S,50;1,3947,S,100;3,3919.5,B,60;4,4083,S,-50;4,4043,S,80;9,4102,B,400;10,4035,S,70;12,3909.5,S,-50;16,3838,B,50;16,3870,S,60;16,3888,S,500;16,3868,S,250;17,3886.5,S,500;17,3793.5,B,100;18,3757,S,-50;18,3786.5,S,500;19,3625,B,-50;19,3717.5,B,-50;19,3712.5,B,-50;19,3707.5,B,50;24,3600.5,B,-50;24,3595.5,B,-50;24,3559,B,150;25,3474,B,100;25,3473,S,-50;25,3490,S,50;25,3438,B,-60';
+$('example').onclick=()=>{
+  if(Object.keys(M.days).length){$('status').textContent='The example only loads into an empty month. Pick another month or clear this one.';return}
+  EXAMPLE.split(';').forEach(line=>{
+    const[d,entry,s,p]=line.split(','), e=+entry, pips=+p, dir=s==='B'?'BUY':'SELL', k=s==='B'?1:-1;
+    const t={...blank('XAUUSD'),dir,entry,sl:String(round(e-k*5)),res:pips>0?'TP':'SL'};
+    if(pips>0) t.tp=String(round(e+k*pips*.1));
+    if(pips===-60) t.pips='-60', t.r='-1.2';
+    (M.days[d]=M.days[d]||{type:'XAUUSD',trades:[]}).trades.push(t);
+  });
+  M.example=true;renderAll();save('m-'+ym);
+};
+let armed=null;
+$('clear').onclick=()=>{
+  const b=$('clear');
+  if(!armed){b.textContent='Tap again to erase this month';armed=setTimeout(()=>{armed=null;b.textContent='Clear month'},3000);return}
+  clearTimeout(armed);armed=null;b.textContent='Clear month';M={days:{}};renderAll();save('m-'+ym);
+};
+function go(v){if(!/^\d{4}-\d{2}$/.test(v))return;if(dirty.size)flush();ym=v;loadMonth()}
+const shift=n=>{const[y,m]=ym.split('-').map(Number),d=new Date(y,m-1+n,1);go(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))};
+$('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);$('month').onchange=e=>go(e.target.value);
+const TABS=['Entry','Report','Settings'];
+TABS.forEach(n=>$('tab'+n).onclick=()=>TABS.forEach(x=>{$('view'+x).hidden=x!==n;$('tab'+x).classList.toggle('on',x===n)}));
+$('filters').onclick=e=>{const f=e.target.dataset.f;if(f){filter=f;renderReport()}};
+$('settings').addEventListener('change',e=>{
+  const[a,b]=e.target.dataset.s.split('.');
+  if(b){const n=num(e.target.value);if(!(n>0)){e.target.value=S[a][b];$('status').textContent='Enter a number above zero.';return}S[a][b]=n}
+  else S[a]=e.target.value;
+  save('settings');renderAll();
+});
+
+/* ---------- export ---------- */
+async function give(filename,data){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));
+  a.download=filename;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+$('csv').onclick=()=>{
+  const q=v=>{let s=String(v??'');if(/^[=@+\-]/.test(s)&&num(s)==null)s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+  const out=[['Date','Instrument','Direction','Entry','SL','TP','Result','Pips','R']].concat(rows(filter).map(x=>[`${ym}-${String(x.d).padStart(2,'0')}`,x.t.inst,x.t.dir,x.t.entry,x.t.sl,x.t.tp,x.t.res,x.pips,round(x.r)]));
+  give(`trades ${ym}.csv`,out.map(r=>r.map(q).join(',')).join('\n'));
+};
+$('png').onclick=()=>{
+  const list=rows(filter); if(!list.length){$('status').textContent='Add a completed trade first.';return}
+  const s=stats(list), W=1400, rh=34, H=Math.max(190+list.length*rh+90,820);
+  const c=document.createElement('canvas');c.width=W*1.5;c.height=H*1.5;const g=c.getContext('2d');g.scale(1.5,1.5);
+  const ink='#16233f',mute='#6b7689',win='#2f8a47',loss='#c4414a',col=n=>n>0?win:n<0?loss:ink;
+  const box=(x,y,w,h,f='#fff',r=14)=>{g.fillStyle=f;g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h);g.fill()};
+  const text=(t,x,y,size=15,color=ink,weight=500,align='left')=>{g.font=`${weight} ${size}px Inter, sans-serif`;g.fillStyle=color;g.textAlign=align;g.fillText(t,x,y)};
+  g.fillStyle='#f3f5f9';g.fillRect(0,0,W,H);
+  text(S.title||DEFAULTS.title,40,56,32,ink,800);text($('period').textContent+(filter==='ALL'?'':' · '+filter),40,86,17,mute);
+  box(40,110,860,H-140);
+  const xs=[64,170,310,450,550];
+  ['Date','Instrument','Entry','Dir.','Result'].forEach((h,i)=>text(h,xs[i],145,13,mute));text('Pips',750,145,13,mute,500,'right');text('R',876,145,13,mute,500,'right');
+  let y=180,last=0;
+  list.forEach(x=>{
+    if(x.d!==last){g.fillStyle='#e6e9ef';g.fillRect(60,y-23,820,1);text(String(x.d).padStart(2,'0')+'.'+ym.slice(5),xs[0],y,15,ink,700);last=x.d}
+    text(x.t.inst,xs[1],y);text(x.t.entry||'—',xs[2],y,15,ink,600);text(x.t.dir||'—',xs[3],y,14,mute);
+    if(x.t.res){box(xs[4],y-17,48,24,x.t.res==='TP'?'#dcf0e0':'#f7dfe1',6);text(x.t.res,xs[4]+24,y,13,x.t.res==='TP'?win:loss,700,'center')}
+    text(sg(x.pips,1),750,y,15,col(x.pips),600,'right');text(sg(x.r)+'R',876,y,15,ink,600,'right');y+=rh;
+  });
+  box(60,y-12,820,44,'#dcf0e0',8);text(`Total · ${s.n} trades`,76,y+16,17,ink,700);text(sg(s.pips,1),750,y+16,17,col(s.pips),700,'right');text(sg(s.net)+'R',868,y+16,17,col(s.net),700,'right');
+  box(924,110,436,100);[['Total Trades',s.n,ink],['Winning',s.w,win],['Losing',s.l,loss]].forEach((a,i)=>{const x=997+i*145;text(a[0],x,142,14,mute,500,'center');text(a[1],x,186,34,a[2],800,'center')});
+  box(924,224,436,100);text('Win Rate',950,256,14,mute);text(s.rate.toFixed(2)+'%',950,300,36,ink,800);
+  g.lineWidth=10;g.strokeStyle='#e6e9ef';g.beginPath();g.arc(1300,274,34,0,7);g.stroke();g.strokeStyle=win;g.beginPath();g.arc(1300,274,34,-Math.PI/2,-Math.PI/2+Math.PI*2*s.rate/100);g.stroke();
+  box(924,338,436,100);text('Net Profit',950,370,14,mute);text(sg(s.net)+' R',950,412,32,col(s.net),800);text('Net Pips',1150,370,14,mute);text(sg(s.pips,1),1150,412,32,col(s.pips),800);
+  box(924,452,436,262);summaryRows(s).forEach(([a,b,k],i)=>{const yy=486+i*35;text(a,950,yy,15,mute);text(b,1336,yy,15,k==='win'?win:k==='loss'?loss:ink,700,'right')});
+  const data=daily(list),max=Math.max(0,...data.map(d=>d[1])),min=Math.min(0,...data.map(d=>d[1])),k=(H>820?200:150)/((max-min)||1);
+  const ch=max*k-min*k;box(924,728,436,Math.max(0,H-758));
+  if(H-758>ch+90){text('Net R by trading day',950,760,14,mute);const z=795+max*k,step=390/data.length;
+    data.forEach(([d,v],i)=>{const x=945+step*i+step/2,h=Math.abs(v)*k,yy=v>=0?z-h:z;g.fillStyle=col(v);g.fillRect(x-step*.3,yy,step*.6,h);text(sg(v,1),x,v>=0?yy-5:yy+h+13,10,ink,600,'center');text(String(d),x,795+ch+34,10,mute,500,'center')})}
+  c.toBlob(b=>give(`trading report ${ym}.png`,b),'image/png');
+};
+$('backup').onclick=async()=>{
+  await flush();
+  try{
+    const docs={};
+    if(db){(await db.collection(base).limit(1000).get()).docs.forEach(d=>docs[d.id]=d.data())}
+    else Object.keys(localStorage).filter(k=>k.startsWith('tj:')).forEach(k=>docs[k.slice(3)]=lsGet(k.slice(3)));
+    Object.assign(docs,cache);
+    give('trade journal backup.json',JSON.stringify(docs));
+  }catch{$('status').textContent='Could not build the backup. Try again.'}
+};
+$('restore').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const docs=JSON.parse(await f.text());
+    for(const[k,v] of Object.entries(docs)){
+      if(!/^(settings|m-\d{4}-\d{2})$/.test(k)||typeof v!=='object'||!v)continue;
+      cache[k]=v;dirty.add(k);
+      if(k==='settings') applySettings(v);
+    }
+    await flush();renderSettings();await loadMonth();
+    $('status').textContent=dirty.size?'Some months were not saved. Restore again.':'Backup restored';
+  }catch{$('status').textContent='That file is not a journal backup.'}
+  e.target.value='';
+};
+function applySettings(v){
+  if(!v)return;
+  S.title=String(v.title??S.title);
+  INST.forEach(i=>['pip','sl'].forEach(k=>{if(v[i]?.[k]>0)S[i][k]=+v[i][k]}));
+  cache.settings=S;
+}
+
+/* ---------- boot ---------- */
+renderSettings();renderAll();
+applySettings(lsGet('settings'));renderSettings();loadMonth();
+navigator.storage?.persist?.();
+window.addEventListener('storage',e=>{if(e.key?.startsWith('tj:'))location.reload()});
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
